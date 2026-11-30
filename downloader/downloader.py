@@ -1,4 +1,5 @@
 from collections import defaultdict
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from threading import Semaphore
 from urllib.parse import quote_plus, urlencode, urljoin, urlparse
@@ -78,6 +79,9 @@ class Downloader:
         self.post_attachment_counter = defaultdict(int)
         self.subdomain_cache = {}
         self.subdomain_locks = defaultdict(threading.Lock)
+        # pawchive: canonical file URL -> the signed temp_url that actually
+        # serves it (see process_post)
+        self.pawchive_temp_urls = {}
         self.request_timeout = (10, 120)
         self.domain_name = "coomer"
         
@@ -564,9 +568,18 @@ class Downloader:
                 p = f"/data{p}"
 
             if is_pawchive and entry.get("preview_only"):
-                # preview_only means the original was never archived; the
-                # only copy is the preview on the thumbnail host (the
-                # embeds the post page displays).
+                # preview_only means the file host does not have the
+                # original. The API may still hand out a signed temp_url
+                # (t1/t3/t4.pawchive.pw) that serves it at full size; the
+                # thumbnail host only has a downscaled preview. The
+                # canonical file URL stays the key (dedupe, DB, names), the
+                # temp_url is what gets requested, and the existing
+                # fallback drops to the preview if it fails.
+                temp_url = self._usable_temp_url(entry)
+                if temp_url:
+                    full = urljoin(base, p)
+                    self.pawchive_temp_urls[full] = temp_url
+                    return full
                 self.log(
                     "PAWCHIVE_PREVIEW_ONLY",
                     name=entry.get("name") or os.path.basename(p),
@@ -588,6 +601,24 @@ class Downloader:
                 media_urls.append(u)
 
         return media_urls
+
+    @staticmethod
+    def _usable_temp_url(entry):
+        """The entry's temp_url, unless it is missing or already expired."""
+        temp_url = entry.get("temp_url")
+        if not temp_url or not str(temp_url).startswith("https://"):
+            return None
+        expires = entry.get("temp_expires")
+        if expires:
+            try:
+                when = datetime.fromisoformat(str(expires).replace("Z", "+00:00"))
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=timezone.utc)
+                if when <= datetime.now(timezone.utc):
+                    return None
+            except ValueError:
+                pass
+        return temp_url
 
     def _pawchive_preview_fallback(self, media_url):
         prefix = "https://file.pawchive.pw/data/"
@@ -698,7 +729,7 @@ class Downloader:
         try:
             self.log("STARTING_DOWNLOAD_FROM", media_url=media_url)
 
-            request_url = media_url
+            request_url = self.pawchive_temp_urls.get(media_url, media_url)
             response = self.safe_request(request_url, max_retries=self.max_retries)
 
             if response is None:
