@@ -18,6 +18,7 @@ class Jpg5Downloader(BaseApiDownloader):
         max_workers=3,
         max_retries=3,
         retry_interval=1.0,
+        download_images=True,
     ):
         super().__init__(
             download_folder=carpeta_destino,
@@ -25,7 +26,7 @@ class Jpg5Downloader(BaseApiDownloader):
             log_callback=log_callback,
             update_progress_callback=update_progress_callback,
             update_global_progress_callback=update_global_progress_callback,
-            download_images=True,
+            download_images=download_images,
             download_videos=False,
             download_compressed=False,
             tr=tr,

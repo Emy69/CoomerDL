@@ -51,7 +51,7 @@ class BaseApiDownloader:
         self.rate_limit_interval = rate_limit_interval
 
         self.video_extensions = (".mp4", ".mkv", ".webm", ".mov", ".avi", ".flv", ".wmv", ".m4v")
-        self.image_extensions = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff")
+        self.image_extensions = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".jfif", ".bmp", ".tiff")
         self.document_extensions = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx")
         self.compressed_extensions = (".zip", ".rar", ".7z", ".tar", ".gz")
 
@@ -479,6 +479,10 @@ class BaseApiDownloader:
         record_url = record_url or media_url
 
         extension = os.path.splitext(self._filename_from_url(media_url))[1].lower()
+        if not extension and forced_filename:
+            # Signed links (turbo.cr) can come without an extension; the
+            # name the host reports for the file still has it.
+            extension = os.path.splitext(forced_filename)[1].lower()
 
         if (extension in self.image_extensions and not self.download_images) or \
         (extension in self.video_extensions and not self.download_videos) or \

@@ -17,6 +17,9 @@ class SimpCity(BaseApiDownloader):
         tr=None,
         max_retries=3,
         retry_interval=1.0,
+        download_images=True,
+        download_videos=True,
+        download_compressed=True,
     ):
         super().__init__(
             download_folder=download_folder,
@@ -26,9 +29,9 @@ class SimpCity(BaseApiDownloader):
             update_progress_callback=update_progress_callback,
             update_global_progress_callback=update_global_progress_callback,
             tr=tr,
-            download_images=True,
-            download_videos=True,
-            download_compressed=True,
+            download_images=download_images,
+            download_videos=download_videos,
+            download_compressed=download_compressed,
             max_retries=max_retries,
             retry_interval=retry_interval,
         )

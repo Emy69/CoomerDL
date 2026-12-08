@@ -52,6 +52,9 @@ class DownloaderFactory:
             enable_widgets_callback=self.frontend.enable_widgets,
             update_progress_callback=self.frontend.update_progress,
             update_global_progress_callback=self.frontend.update_global_progress,
+            download_images=self.frontend.get_download_images(),
+            download_videos=self.frontend.get_download_videos(),
+            download_compressed=self.frontend.get_download_compressed(),
             tr=self.frontend.get_tr(),
             max_workers=self.frontend.get_max_downloads(),
             **self._retry_settings(),
@@ -69,6 +72,9 @@ class DownloaderFactory:
                 "User-Agent": "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
                 "Referer": "https://bunkr.site/",
             },
+            download_images=self.frontend.get_download_images(),
+            download_videos=self.frontend.get_download_videos(),
+            download_compressed=self.frontend.get_download_compressed(),
             max_workers=self.frontend.get_max_downloads(),
             tr=self.frontend.get_tr(),
             **self._retry_settings(),
@@ -108,6 +114,7 @@ class DownloaderFactory:
             log_callback=self.frontend.log,
             tr=self.frontend.get_tr(),
             max_workers=self.frontend.get_max_downloads(),
+            download_images=self.frontend.get_download_images(),
             **self._retry_settings(),
         )
 
