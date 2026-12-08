@@ -56,7 +56,7 @@ class Downloader:
         self.rate_limit_interval = rate_limit_interval
 
         self.video_extensions = (".mp4", ".mkv", ".webm", ".mov", ".avi", ".flv", ".wmv", ".m4v")
-        self.image_extensions = (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".tiff")
+        self.image_extensions = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif", ".jfif", ".bmp", ".tiff")
         self.document_extensions = (".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx")
         self.compressed_extensions = (".zip", ".rar", ".7z", ".tar", ".gz")
 
