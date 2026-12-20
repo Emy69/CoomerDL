@@ -11,6 +11,8 @@ import time
 import zlib
 import sqlite3
 
+from downloader.core.file_names import ORIGINAL_NAME_MODE, PathClaims, clean_original_name
+
 
 class BaseApiDownloader:
     def __init__(
@@ -77,6 +79,7 @@ class BaseApiDownloader:
         self.request_timeout = (10, 120)
         # Query parameters that carry the original filename (bunkr uses n).
         self.filename_query_keys = ("n",)
+        self.path_claims = PathClaims()
 
         self.domain_error_state = defaultdict(
             lambda: {
@@ -224,6 +227,10 @@ class BaseApiDownloader:
             sanitized_time = sanitize(post_time or "")
             short_hash = f"{zlib.crc32(media_url.encode('utf-8')) & 0xFFFF:04x}"
             return f"{sanitized_time} - {sanitized_post}_{attachment_index}_{short_hash}{extension}"
+        elif mode == ORIGINAL_NAME_MODE:
+            # _filename_from_url already prefers the real name the host sends.
+            original = clean_original_name(base_name, self.sanitize_filename, extension)
+            return original or f"file{extension}"
 
         return sanitize(name_no_ext) + extension
 
@@ -536,8 +543,19 @@ class BaseApiDownloader:
                 self.failed_files.append(media_url)
             return
 
+        claimed_path = None
         try:
             total_size = int(response.headers.get("content-length", 0))
+
+            if getattr(self, "file_naming_mode", 0) == ORIGINAL_NAME_MODE:
+                final_path, already_there = self.path_claims.claim(final_path, total_size)
+                if already_there:
+                    response.close()
+                    self._keep_existing_file(record_url, final_path, total_size, user_id, post_id)
+                    return
+                claimed_path = final_path
+                tmp_path = final_path + ".tmp"
+
             downloaded_size = 0
             start_time = time.time()
 
@@ -631,17 +649,7 @@ class BaseApiDownloader:
             if self.update_global_progress_callback:
                 self.update_global_progress_callback(self.completed_files, self.total_files)
 
-            with self.db_lock:
-                self.db_cursor.execute(
-                    """
-                    INSERT OR REPLACE INTO downloads (media_url, file_path, file_size, user_id, post_id)
-                    VALUES (?, ?, ?, ?, ?)
-                    """,
-                    (record_url, final_path, total_size, user_id, post_id),
-                )
-                self.db_connection.commit()
-
-            self.download_cache[record_url] = (final_path, total_size)
+            self._record_download(record_url, final_path, total_size, user_id, post_id)
 
         except Exception as e:
             if os.path.exists(tmp_path):
@@ -661,6 +669,34 @@ class BaseApiDownloader:
             )
             with self.file_lock:
                 self.failed_files.append(media_url)
+
+        finally:
+            if claimed_path:
+                self.path_claims.release(claimed_path)
+
+    def _record_download(self, media_url, file_path, file_size, user_id, post_id):
+        with self.db_lock:
+            self.db_cursor.execute(
+                """
+                INSERT OR REPLACE INTO downloads (media_url, file_path, file_size, user_id, post_id)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (media_url, file_path, file_size, user_id, post_id),
+            )
+            self.db_connection.commit()
+
+        self.download_cache[media_url] = (file_path, file_size)
+
+    def _keep_existing_file(self, media_url, file_path, file_size, user_id, post_id):
+        """
+        With original names, a file of the same name and size in the folder
+        is the one being downloaded (for example, saved earlier from the site
+        itself). It is kept and remembered instead of fetched again.
+        """
+        self.log("FILE_SAME_NAME_AND_SIZE_SKIPPING", file_path=file_path)
+        with self.file_lock:
+            self.skipped_files.append(file_path)
+        self._record_download(media_url, file_path, file_size, user_id, post_id)
 
     def update_max_downloads(self, new_max):
         try:

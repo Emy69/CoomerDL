@@ -83,6 +83,7 @@
   "FINAL_FAILURE_ACCESSING_URL": "Final failure accessing {url} with error {status_code}",
   "SKIPPING_MEDIA_DUE_TO_SETTINGS": "Skipping {media_url} due to settings.",
   "FILE_ALREADY_IN_DB_SKIPPING": "File from {media_url} is in DB, skipping.",
+  "FILE_SAME_NAME_AND_SIZE_SKIPPING": "{file_path} is already there with the same size, skipping.",
   "STARTING_DOWNLOAD_FROM": "Starting download from {media_url}",
   "DOWNLOAD_CANCELLED_FROM": "Download cancelled from {media_url}",
   "RESUMING_DOWNLOAD_AT_BYTE": "Resuming download at byte {downloaded_size} for {media_url}",

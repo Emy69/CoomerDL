@@ -12,6 +12,8 @@ import zlib
 import sqlite3
 import random
 
+from downloader.core.file_names import ORIGINAL_NAME_MODE, PathClaims, clean_original_name
+
 class Downloader:
     def __init__(
         self,
@@ -82,6 +84,9 @@ class Downloader:
         # pawchive: canonical file URL -> the signed temp_url that actually
         # serves it (see process_post)
         self.pawchive_temp_urls = {}
+        # file URL -> the name the file had on the site (file naming mode 4)
+        self.original_names = {}
+        self.path_claims = PathClaims()
         self.request_timeout = (10, 120)
         self.domain_name = "coomer"
         
@@ -209,6 +214,11 @@ class Downloader:
             sanitized_time = sanitize(post_time or "")
             short_hash = f"{zlib.crc32(media_url.encode('utf-8')) & 0xFFFF:04x}"
             return f"{sanitized_time} - {sanitized_post}_{attachment_index}_{short_hash}{extension}"
+        elif mode == ORIGINAL_NAME_MODE:
+            original = clean_original_name(
+                self.original_names.get(media_url), self.sanitize_filename, extension
+            )
+            return original or f"{sanitize(name_no_ext) or 'file'}{extension}"
 
         return sanitize(name_no_ext) + extension
 
@@ -559,6 +569,11 @@ class Downloader:
         is_pawchive = "pawchive" in site
         base = "https://file.pawchive.pw/" if is_pawchive else f"https://{site}/"
 
+        def _with_name(url, entry):
+            if entry.get("name"):
+                self.original_names[url] = entry["name"]
+            return url
+
         def _full(entry):
             path = entry.get("path") or entry.get("url") or entry.get("name")
             if not path:
@@ -579,14 +594,14 @@ class Downloader:
                 if temp_url:
                     full = urljoin(base, p)
                     self.pawchive_temp_urls[full] = temp_url
-                    return full
+                    return _with_name(full, entry)
                 self.log(
                     "PAWCHIVE_PREVIEW_ONLY",
                     name=entry.get("name") or os.path.basename(p),
                 )
                 return urljoin("https://img.pawchive.pw/", f"/thumbnail{p}")
 
-            return urljoin(base, p)
+            return _with_name(urljoin(base, p), entry)
 
         media_urls = []
 
@@ -726,6 +741,7 @@ class Downloader:
 
             self.active_downloads.add(media_url)
 
+        claimed_path = None
         try:
             self.log("STARTING_DOWNLOAD_FROM", media_url=media_url)
 
@@ -753,6 +769,16 @@ class Downloader:
                 return
 
             total_size = int(response.headers.get("content-length", 0))
+
+            if getattr(self, "file_naming_mode", 0) == ORIGINAL_NAME_MODE:
+                final_path, already_there = self.path_claims.claim(final_path, total_size)
+                if already_there:
+                    response.close()
+                    self._keep_existing_file(media_url, final_path, total_size, user_id, post_id)
+                    return
+                claimed_path = final_path
+                tmp_path = final_path + ".tmp"
+
             downloaded_size = 0
             start_time = time.time()
             last_emit_time = 0.0
@@ -870,17 +896,7 @@ class Downloader:
                 if self.update_global_progress_callback:
                     self.update_global_progress_callback(self.completed_files, self.total_files)
 
-                with self.db_lock:
-                    self.db_cursor.execute(
-                        """
-                        INSERT OR REPLACE INTO downloads (media_url, file_path, file_size, user_id, post_id)
-                        VALUES (?, ?, ?, ?, ?)
-                        """,
-                        (media_url, final_path, total_size, user_id, post_id),
-                    )
-                    self.db_connection.commit()
-
-                self.download_cache[media_url] = (final_path, total_size)
+                self._record_download(media_url, final_path, total_size, user_id, post_id)
 
             except Exception:
                 if os.path.exists(tmp_path):
@@ -898,8 +914,34 @@ class Downloader:
                     self.failed_files.append(media_url)
 
         finally:
+            if claimed_path:
+                self.path_claims.release(claimed_path)
             with self.active_downloads_lock:
                 self.active_downloads.discard(media_url)
+
+    def _record_download(self, media_url, file_path, file_size, user_id, post_id):
+        with self.db_lock:
+            self.db_cursor.execute(
+                """
+                INSERT OR REPLACE INTO downloads (media_url, file_path, file_size, user_id, post_id)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (media_url, file_path, file_size, user_id, post_id),
+            )
+            self.db_connection.commit()
+
+        self.download_cache[media_url] = (file_path, file_size)
+
+    def _keep_existing_file(self, media_url, file_path, file_size, user_id, post_id):
+        """
+        With original names, a file of the same name and size in the folder
+        is the one being downloaded (for example, saved earlier from the site
+        itself). It is kept and remembered instead of fetched again.
+        """
+        self.log("FILE_SAME_NAME_AND_SIZE_SKIPPING", file_path=file_path)
+        with self.file_lock:
+            self.skipped_files.append(file_path)
+        self._record_download(media_url, file_path, file_size, user_id, post_id)
 
     def download_media(self, site, user_id, service, query=None, download_all=False, initial_offset=0, only_first_page=False):
         try:

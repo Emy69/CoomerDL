@@ -83,6 +83,7 @@
   "FINAL_FAILURE_ACCESSING_URL": "Fallo final al acceder a {url} con error {status_code}",
   "SKIPPING_MEDIA_DUE_TO_SETTINGS": "Omitiendo {media_url} por la configuración.",
   "FILE_ALREADY_IN_DB_SKIPPING": "El archivo de {media_url} ya está en la base de datos, omitiendo.",
+  "FILE_SAME_NAME_AND_SIZE_SKIPPING": "{file_path} ya existe con el mismo tamaño, omitiendo.",
   "STARTING_DOWNLOAD_FROM": "Iniciando descarga desde {media_url}",
   "DOWNLOAD_CANCELLED_FROM": "Descarga cancelada desde {media_url}",
   "RESUMING_DOWNLOAD_AT_BYTE": "Reanudando descarga en el byte {downloaded_size} para {media_url}",
