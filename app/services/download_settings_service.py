@@ -4,6 +4,7 @@ class DownloadSettingsService:
         "Use Sanitized Post Name": 1,
         "Post Name + Post ID Suffix": 2,
         "Post Date/Time + Post Name": 3,
+        "Original File Name": 4,
     }
 
     NAMING_MODE_VALUE_TO_LABEL = {
@@ -11,6 +12,7 @@ class DownloadSettingsService:
         1: "Use Sanitized Post Name",
         2: "Post Name + Post ID Suffix",
         3: "Post Date/Time + Post Name",
+        4: "Original File Name",
     }
 
     def get_naming_options(self):

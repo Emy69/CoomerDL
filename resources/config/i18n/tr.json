@@ -83,6 +83,7 @@
   "FINAL_FAILURE_ACCESSING_URL": "{url} adresine erişim {status_code} hatası ile kalıcı olarak başarısız oldu",
   "SKIPPING_MEDIA_DUE_TO_SETTINGS": "Ayarlar gereği {media_url} atlanıyor.",
   "FILE_ALREADY_IN_DB_SKIPPING": "{media_url} adresindeki dosya veritabanında mevcut, atlanıyor.",
+  "FILE_SAME_NAME_AND_SIZE_SKIPPING": "{file_path} aynı boyutta zaten mevcut, atlanıyor.",
   "STARTING_DOWNLOAD_FROM": "{media_url} adresinden indirme başlatılıyor",
   "DOWNLOAD_CANCELLED_FROM": "{media_url} adresinden indirme iptal edildi",
   "RESUMING_DOWNLOAD_AT_BYTE": "{media_url} için {downloaded_size}. bayttan indirmeye devam ediliyor",
